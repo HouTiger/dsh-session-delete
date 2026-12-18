@@ -2,11 +2,11 @@
 
 在 Harness Web 侧栏的会话「...」菜单中增加 **删除会话**，用于**永久删除**一个会话，而不只是归档。
 
-A DSH Web bundle plugin that adds **Delete session** to the sidebar session menu and permanently removes the session log, workspace account, projection cache, and live Client list entry. Supports DSH `>=0.2.1-rc.3 <0.4.0`.
+A DSH Web bundle plugin that adds **Delete session** to the sidebar session menu and permanently removes the session log, workspace account, projection cache, and live Client list entry. Supports DSH `>=0.3.0-rc.4 <0.4.0`.
 
 ## 安装（GitHub）
 
-要求：DSH `>=0.2.1-rc.3 <0.4.0`（见 `package.json` 的 `engines.dsh`）。
+要求：DSH `>=0.3.0-rc.4 <0.4.0`（见 `package.json` 的 `engines.dsh`）。
 
 1. 打开 DSH Web → 侧栏 **Plugins** → **Add plugin**；
 2. 填入 Git 地址：
@@ -74,7 +74,7 @@ npm run test:all # 单测 + 契约测试 + 版本门禁 e2e
 | 命令 | 覆盖 |
 |---|---|
 | `npm test` | 纯函数与删除流程（mock 服务）：日志/缓存/工作区清理、驻留会话关闭、停止失败、非法 id、未物化会话 |
-| `npm run test:contract` | 对**真实** DSH 包断言内部契约：`engines.dsh` 接受当前运行时、`SessionStore`/`AgentRegistry` 的 `store` + `detachEntered`、JSONL persistence 的 `root`/`stat`/`tracker.openHandles`、workspace 实体的 `detachSession`、`api-session/removed` 与 `workspace/session-stop` |
+| `npm run test:contract` | 对**真实** DSH 包断言契约：Host 插件可在当前 Cordis 上挂载、`engines.dsh` 接受当前运行时、`SessionStore`/`AgentRegistry` 的 `store` + `detachEntered`、JSONL persistence 的 `root`/`stat`/`tracker.openHandles`、workspace 实体的 `detachSession`、`api-session/removed` 与 `workspace/session-stop` |
 | `npm run test:e2e` | 用真实 `dsh` CLI 在临时 `DSH_HOME` 里组合 profile：本插件贡献 `session-delete` 行；反例（`engines.dsh` 写死不可能范围）会被版本门禁跳过 |
 
 ## 兼容性
@@ -84,15 +84,15 @@ npm run test:all # 单测 + 契约测试 + 版本门禁 e2e
 `engines.dsh` 写的是一个范围而不是精确版本：
 
 ```json
-"engines": { "dsh": ">=0.2.1-rc.3 <0.4.0" }
+"engines": { "dsh": ">=0.3.0-rc.4 <0.4.0" }
 ```
 
-DSH 用 `semver.satisfies(runtime, range, { includePrerelease: true })` 判定，所以 `0.2.x` 与 `0.4.0` 之前的所有预发布版都会通过，`0.4.0` 正式版是需要重新确认的破坏边界。
+当前验证基线是 DSH `0.3.0-rc.4`。DSH 用 `semver.satisfies(runtime, range, { includePrerelease: true })` 判定，所以 `0.3.0-rc.4` 之后、`0.4.0` 之前的所有预发布版都会通过，`0.4.0` 是需要重新确认的破坏边界。
 
-自动跟版：
+CI：
 
-- `.github/workflows/compat.yml` 每天探测 npm 上最新发布的 `@deepseek-ai/dsh`，先跑契约测试与门禁 e2e；如果新版本落在范围外且测试通过，就自动开一个 **draft PR** 放宽上界、同步 devDependency。
 - `.github/workflows/test.yml` 在每次 push / PR 上跑全部三组测试。
+- `.github/workflows/compat.yml` 每天取 npm 上 `@deepseek-ai/dsh` 的 `latest`。版本与当前 devDependency 不同时，它先在 runner 里临时放宽 `engines.dsh`、更新 devDependency，再跑完整三组测试；全部通过才开一个 **draft PR**。测试失败时不建 PR，不会自动合并或发布。这个 workflow 目前在 GitHub 上仍是关闭状态；要启用它，需要在仓库的 Actions 页面启用 workflow，并在 **Settings → Actions → General → Workflow permissions** 允许 GitHub Actions 创建 pull request。
 
 **合并 draft PR 前要手工确认一件事**：驻留会话（打开过、已停止但仍在内存里）的删除路径没有自动化覆盖——它要真的关掉一个活着的 Agent scope。流程是装该分支的 commit，打开一个会话、等它停下、从侧栏菜单删除，确认行消失且日志目录/投影缓存/工作区记账都没了。
 

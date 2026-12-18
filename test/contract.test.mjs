@@ -7,7 +7,9 @@
  * against whichever DSH version is installed:
  *
  *   - the version gate (`engines.dsh`) accepts the running runtime;
- *   - `ctx.sessions` / `ctx.agents` still expose `store` + `detachEntered`;
+ *   - the Host plugin still mounts on the current Cordis runtime;
+ *   - `ctx.sessions` / `ctx.agents` still expose `store` + `detachEntered`
+ *     (both are runtime-private DSH internals, not public API);
  *   - the JSONL persistence backend still exposes `root`, `stat`, and
  *     `tracker.openHandles`;
  *   - the Workspace registry still exposes `list`, and its entities still
@@ -64,11 +66,34 @@ test('engines.dsh accepts the installed DSH runtime', { skip }, async () => {
   )
 })
 
+test('host plugin mounts on the current Cordis runtime', { skip }, async () => {
+  const { Context } = await load('@deepseek-ai/cordis')
+  const plugin = await import('../index.js')
+  const app = await settle(new Context())
+  for (const name of ['sessions', 'agents', 'sessionPersistence', 'workspaceRegistry']) {
+    app.provide(name, {})
+  }
+  app.plugin(plugin)
+  try {
+    await settle(app)
+    assert.equal(typeof app.sessionDelete?.delete, 'function', 'the Host service was not provided')
+    assert.equal(app.sessionDelete.typertRemote.namespace, 'sessionDelete')
+  } finally {
+    await app.dispose?.()
+  }
+})
+
 test('session and agent registries keep the detach contract', { skip }, async () => {
   const { Context } = await load('@deepseek-ai/cordis')
-  const { SessionStore } = await load('@deepseek-ai/dsh-session')
+  const { SessionStore } = await load('@deepseek-ai/dsh-session-store')
   const { AgentRegistry } = await load('@deepseek-ai/dsh-agent')
+  const { SessionProjectionRegistry } = await load('@deepseek-ai/dsh-session-projection')
+  const { default: PersistedSessionDataService } = await load('@deepseek-ai/dsh-session-data-persisted')
   const app = await settle(new Context())
+  // DSH 0.3 moved SessionStore out of `dsh-session` and made the Agent
+  // registry depend on Session data/projections. Mount its real prerequisites.
+  app.plugin(PersistedSessionDataService)
+  app.plugin(SessionProjectionRegistry)
   app.plugin(SessionStore)
   app.plugin(AgentRegistry)
   await settle(app)

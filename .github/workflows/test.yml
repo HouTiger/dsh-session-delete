@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 24.22.3
       # No lockfile: the DSH devDependency is exact, so resolution stays stable
       # while a compat bump stays a one-line diff.
       - run: npm install --no-audit --no-fund
